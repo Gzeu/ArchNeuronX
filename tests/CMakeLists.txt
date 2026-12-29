@@ -1,6 +1,5 @@
 # Testing configuration
 find_package(GTest REQUIRED)
-find_package(GMock REQUIRED)
 
 # Test sources
 set(TEST_SOURCES
@@ -17,7 +16,7 @@ add_executable(archneuronx_tests ${TEST_SOURCES})
 target_link_libraries(archneuronx_tests
     ${TORCH_LIBRARIES}
     GTest::gtest_main
-    GMock::gmock_main
+    GTest::gmock_main
     Threads::Threads
 )
 
