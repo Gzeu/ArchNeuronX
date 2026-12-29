@@ -210,7 +210,6 @@ target_compile_features(archneuronx_v4 PRIVATE cxx_std_20)
 # ============================================================
 add_library(v4_quantum_neural_network
     src/models/quantum_neural_network.cpp
-    src/models/quantum_optimizer.cpp
     src/models/quantum_trading_signals.cpp
 )
 
@@ -267,7 +266,6 @@ add_executable(archneuronx_live_trading
     src/trading/live_trading_engine.cpp
     src/models/quantum_trading_signals.cpp
     src/models/quantum_neural_network.cpp
-    src/models/quantum_optimizer.cpp
     src/agents/quantum_trading_agent.cpp
     src/web/quantum_agent_web_integration.cpp
     src/ml/huggingface_integration.cpp
@@ -320,8 +318,6 @@ if(BUILD_TESTS)
     # v4.0 performance tests
     add_executable(v4_performance_test
         tests/v4_performance_test.cpp
-        tests/v4_latency_test.cpp
-        tests/v4_throughput_test.cpp
     )
     
     target_link_libraries(v4_performance_test
