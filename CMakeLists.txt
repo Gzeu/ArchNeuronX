@@ -1,5 +1,10 @@
 cmake_minimum_required(VERSION 3.20)
-project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX CUDA)
+option(USE_CUDA "Enable CUDA 12.4 GPU acceleration" ON)
+if(USE_CUDA)
+    project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX CUDA)
+else()
+    project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX)
+endif()
 
 # ============================================================
 # C++20 standard with v4.0 optimizations
@@ -41,7 +46,6 @@ endif()
 # ============================================================
 # v4.0 Options
 # ============================================================
-option(USE_CUDA "Enable CUDA 12.4 GPU acceleration" ON)
 option(USE_LIBTORCH_26 "Enable LibTorch 2.6" ON)
 option(BUILD_TESTS "Build unit tests" ON)
 option(BUILD_BENCHMARKS "Build performance benchmarks" ON)
