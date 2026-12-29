@@ -47,10 +47,9 @@ jobs:
       run: |
         mkdir -p third_party
         cd third_party
-        wget -O libtorch.zip https://download.pytorch.org/libtorch/whl/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl || \
-        wget -O libtorch.zip https://download.pytorch.org/libtorch/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl
-        unzip libtorch.zip
-        mv torch libtorch-2.6
+        wget -q https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip -O libtorch.zip
+        unzip -q libtorch.zip
+        mv libtorch libtorch-2.6
         rm libtorch.zip
 
     - name: Set version
