@@ -68,6 +68,11 @@ jobs:
           type=semver,pattern={{major}}.{{minor}}
           type=sha,prefix={{branch}}-
 
+    - name: Install C++ dependencies
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y nlohmann-json3-dev libcurl4-openssl-dev
+
     - name: Configure CMake
       run: |
         rm -rf build
@@ -76,6 +81,7 @@ jobs:
         cmake .. \
           -DCMAKE_BUILD_TYPE=Release \
           -DUSE_CUDA=OFF \
+          -DUSE_TENSORRT=OFF \
           -DUSE_LIBTORCH_26=ON \
           -DBUILD_V4_QUANTUM=ON \
           -DENABLE_ULTRA_LOW_LATENCY=ON \
