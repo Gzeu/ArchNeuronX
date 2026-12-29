@@ -621,7 +621,7 @@ def main():
     # Load or generate data
     try:
         model.load_historical_data('historical_data.csv')
-    except:
+    except Exception:
         logger.info("Using synthetic data for demonstration")
     
     # Generate forecasts
