@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # CUDA standard
-set(CMAKE_CUDA_STANDARD 20)
+set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 # Build type
@@ -96,7 +96,11 @@ endif()
 
 # TensorRT for v4.0 deployment
 if(USE_TENSORRT)
-    find_package(TensorRT REQUIRED)
+    find_package(TensorRT QUIET)
+    if(NOT TensorRT_FOUND)
+        message(WARNING "TensorRT not available; disabling TensorRT acceleration")
+        set(USE_TENSORRT OFF CACHE BOOL "Disable TensorRT when unavailable" FORCE)
+    endif()
     message(STATUS "Found TensorRT ${TensorRT_VERSION}")
 endif()
 
