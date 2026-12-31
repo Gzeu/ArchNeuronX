@@ -110,20 +110,20 @@ def check_performance_artifacts():
 def main():
     mod = load_config_module()
     checks = [
-        lambda: check_env_substitution(mod),
-        check_json_configs,
-        lambda: check_yaml_configs(mod),
-        lambda: check_config_loader(mod),
-        check_legacy_suite_syntax,
-        check_cli_help,
-        check_performance_artifacts,
+        ("check_env_substitution", lambda: check_env_substitution(mod)),
+        ("check_json_configs", check_json_configs),
+        ("check_yaml_configs", lambda: check_yaml_configs(mod)),
+        ("check_config_loader", lambda: check_config_loader(mod)),
+        ("check_legacy_suite_syntax", check_legacy_suite_syntax),
+        ("check_cli_help", check_cli_help),
+        ("check_performance_artifacts", check_performance_artifacts),
     ]
     results = {}
-    for fn in checks:
+    for name, fn in checks:
         try:
-            results[fn.__name__] = fn()
+            results[name] = fn()
         except Exception as exc:  # noqa: BLE001 - report each integration failure
-            results[fn.__name__] = {"name": fn.__name__, "success": False, "error": str(exc)}
+            results[name] = {"name": name, "success": False, "error": str(exc)}
     passed = sum(1 for r in results.values() if r["success"])
     overall = passed == len(checks)
     summary = {
