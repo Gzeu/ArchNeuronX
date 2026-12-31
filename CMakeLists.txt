@@ -54,6 +54,7 @@ option(ENABLE_ULTRA_LOW_LATENCY "Enable <20μs latency optimizations" ON)
 # v4.0 Package finding
 # ============================================================
 find_package(Threads REQUIRED)
+find_library(NUMA_LIBRARY numa)
 
 # LibTorch 2.6 for v4.0 neural networks
 if(USE_LIBTORCH_26)
@@ -202,6 +203,10 @@ endif()
 
 if(USE_TENSORRT)
     target_link_libraries(archneuronx_v4 PRIVATE nvinfer::nvinfer)
+endif()
+
+if(NUMA_LIBRARY)
+    target_link_libraries(archneuronx_v4 PRIVATE ${NUMA_LIBRARY})
 endif()
 
 target_include_directories(archneuronx_v4 PRIVATE include)
