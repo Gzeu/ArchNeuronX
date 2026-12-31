@@ -30,6 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     libcurl4-openssl-dev \
     nlohmann-json3-dev \
+    libgtest-dev \
     # Python for LibTorch
     python3 \
     python3-pip \
