@@ -93,6 +93,9 @@ jobs:
         make -j$(nproc) archneuronx_v4 v4_performance_test
 
     - name: Run Performance Tests
+      env:
+        OMP_NUM_THREADS: "2"
+        MALLOC_ARENA_MAX: "2"
       run: |
         cd build
         ./v4_performance_test --benchmark --output-json=performance_results.json

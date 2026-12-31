@@ -59,7 +59,7 @@ find_library(NUMA_LIBRARY numa)
 # LibTorch 2.6 for v4.0 neural networks
 if(USE_LIBTORCH_26)
     # Prefer LibTorch 2.6
-    set(CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libtorch-2.6")
+    list(APPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libtorch-2.6")
     find_package(Torch REQUIRED)
     message(STATUS "Found LibTorch ${TORCH_VERSION}")
 else()

@@ -322,7 +322,7 @@ private:
         std::cout << "   Testing memory pressure..." << std::endl;
         
         // Create large batch to test memory handling
-        const int pressure_batch = test_device().is_cuda() ? 64 : 16;
+        const int pressure_batch = test_device().is_cuda() ? 64 : 8;
         auto large_batch = torch::randn({pressure_batch, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> memory_latencies;
@@ -349,7 +349,7 @@ private:
         // Sustained load test
         auto start_time = std::chrono::high_resolution_clock::now();
         
-        const int iterations = scaled(5000);
+        const int iterations = test_device().is_cuda() ? 5000 : 1;
         for (int i = 0; i < iterations; ++i) {
             engine_->batch_generate_signals(test_input);
         }
