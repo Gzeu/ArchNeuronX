@@ -30,12 +30,12 @@ jobs:
         submodules: recursive
 
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.10'
 
     - name: Cache LibTorch
-      uses: actions/cache@v3
+      uses: actions/cache@v4
       id: cache
       with:
         path: third_party/libtorch-2.6
@@ -47,8 +47,8 @@ jobs:
       run: |
         mkdir -p third_party
         cd third_party
-        wget -O libtorch.zip https://download.pytorch.org/libtorch/whl/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl || \
-        wget -O libtorch.zip https://download.pytorch.org/libtorch/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl
+        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download.pytorch.org/libtorch/whl/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl" || \
+        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download.pytorch.org/libtorch/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl"
         unzip libtorch.zip
         mv torch libtorch-2.6
         rm libtorch.zip
@@ -98,7 +98,7 @@ jobs:
         ./v4_performance_test --benchmark --output-json=performance_results.json
 
     - name: Upload performance results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: performance-results
         path: build/performance_results.json
@@ -186,7 +186,7 @@ jobs:
         semgrep --config=auto --json --output security-report.json src/
 
     - name: Upload security results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: security-results
         path: security-report.json
@@ -268,7 +268,7 @@ jobs:
       uses: actions/checkout@v4
 
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.10'
 
@@ -368,7 +368,7 @@ jobs:
           --output performance_comparison.json
 
     - name: Upload benchmark results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: benchmark-results
         path: |
