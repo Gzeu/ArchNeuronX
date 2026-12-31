@@ -46,8 +46,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /opt
 
 # Download LibTorch 2.6 with CUDA 12.4 support
-RUN wget -O libtorch-2.6.0.zip https://download.pytorch.org/libtorch/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl || \
-    wget -O libtorch-2.6.0.zip https://download.pytorch.org/libtorch/whl/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl
+RUN wget -O libtorch-2.6.0.zip https://download.pytorch.org/libtorch/cu124/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcu124.zip || \
+    wget -O libtorch-2.6.0.zip https://download.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip
 
 # Extract LibTorch
 RUN unzip libtorch-2.6.0.zip && \
