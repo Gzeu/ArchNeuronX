@@ -92,7 +92,7 @@ torch::Tensor QuantumNeuralNetwork::forward(torch::Tensor x) {
         
         // Layer entanglement (except last layer)
         if (config_.entanglement_layers && i < config_.num_layers - 1) {
-            auto entangled = layer_entanglement(current, encoded);
+            auto entangled = layer_entanglement(current, encoded, i);
             current = 0.7 * current + 0.3 * entangled; // Quantum superposition
         }
     }
@@ -190,15 +190,13 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     return 0.8 * x + 0.2 * encoding;
 }
 
-torch::Tensor QuantumNeuralNetwork::layer_entanglement(torch::Tensor layer1, torch::Tensor layer2) {
+torch::Tensor QuantumNeuralNetwork::layer_entanglement(torch::Tensor layer1, torch::Tensor layer2, int layer_idx) {
     // Quantum entanglement between layers
-    int idx = &layer1 - &layer2; // Simple hash for layer index
-    
-    if (idx >= 0 && idx < static_cast<ptrdiff_t>(entanglement_layers_.size())) {
-        auto entangled = entanglement_layers_[idx]->forward(layer1);
+    if (layer_idx >= 0 && layer_idx < static_cast<int>(entanglement_layers_.size())) {
+        auto entangled = entanglement_layers_[layer_idx]->forward(layer1);
         return torch::tanh(entangled * layer2); // Non-linear entanglement
     }
-    
+
     return layer1;
 }
 
@@ -218,7 +216,7 @@ torch::Tensor QuantumNeuralNetwork::mixed_precision_forward(torch::Tensor x) {
         current_half = quantum_transformers_[i]->forward(current_half);
         
         if (config_.entanglement_layers && i < config_.num_layers - 1) {
-            auto entangled_half = layer_entanglement(current_half, encoded_half);
+            auto entangled_half = layer_entanglement(current_half, encoded_half, i);
             current_half = 0.7 * current_half + 0.3 * entangled_half;
         }
     }
@@ -358,7 +356,7 @@ torch::Tensor V4QuantumEnsemble::parallel_predict(torch::Tensor batch) {
     std::vector<std::future<torch::Tensor>> futures;
     
     for (size_t i = 0; i < networks_.size(); ++i) {
-        futures.push_back(std::async(std::launch::async, [&]() {
+        futures.push_back(std::async(std::launch::async, [this, i, &batch]() {
             return networks_[i]->batch_infer(batch);
         }));
     }

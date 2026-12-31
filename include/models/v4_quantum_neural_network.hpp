@@ -161,7 +161,7 @@ private:
     /**
      * @brief Entanglement between layers
      */
-    torch::Tensor layer_entanglement(torch::Tensor layer1, torch::Tensor layer2);
+    torch::Tensor layer_entanglement(torch::Tensor layer1, torch::Tensor layer2, int layer_idx);
     
     /**
      * @brief Mixed precision computation

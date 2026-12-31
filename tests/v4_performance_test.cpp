@@ -4,6 +4,8 @@
 #include <vector>
 #include <thread>
 #include <random>
+#include <atomic>
+#include <mutex>
 
 using namespace ArchNeuronX::Core::V4;
 
@@ -26,6 +28,13 @@ private:
     static constexpr int BATCH_SIZE = 32;
     static constexpr int INPUT_DIM = 256;
     static constexpr int SEQ_LEN = 512;
+
+    // CPU CI runners cannot execute tens of thousands of 8-layer transformer
+    // forward passes; scale iteration counts (not model fidelity) on CPU while
+    // running the full benchmark on CUDA.
+    static int scaled(int n) {
+        return test_device().is_cuda() ? n : std::max(1, n / 100);
+    }
 
 public:
     V4PerformanceTest() {
@@ -100,12 +109,13 @@ public:
 private:
     void warmup_engine() {
         auto warmup_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
-        
-        for (int i = 0; i < WARMUP_ITERATIONS; ++i) {
+
+        const int iterations = scaled(WARMUP_ITERATIONS);
+        for (int i = 0; i < iterations; ++i) {
             engine_->generate_signal(warmup_input);
         }
-        
-        std::cout << "   Warmup completed: " << WARMUP_ITERATIONS << " iterations" << std::endl;
+
+        std::cout << "   Warmup completed: " << iterations << " iterations" << std::endl;
     }
     
     void test_single_inference_latency() {
@@ -114,9 +124,10 @@ private:
         auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> latencies;
-        latencies.reserve(BENCHMARK_ITERATIONS);
-        
-        for (int i = 0; i < BENCHMARK_ITERATIONS; ++i) {
+        const int iterations = scaled(BENCHMARK_ITERATIONS);
+        latencies.reserve(iterations);
+
+        for (int i = 0; i < iterations; ++i) {
             auto start = std::chrono::high_resolution_clock::now();
             auto result = engine_->generate_signal(test_input);
             auto end = std::chrono::high_resolution_clock::now();
@@ -152,9 +163,10 @@ private:
         auto batch_input = torch::randn({BATCH_SIZE, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> batch_latencies;
-        batch_latencies.reserve(BENCHMARK_ITERATIONS / 10); // Fewer iterations for batch
-        
-        for (int i = 0; i < BENCHMARK_ITERATIONS / 10; ++i) {
+        const int iterations = scaled(BENCHMARK_ITERATIONS / 10); // Fewer iterations for batch
+        batch_latencies.reserve(iterations);
+
+        for (int i = 0; i < iterations; ++i) {
             auto start = std::chrono::high_resolution_clock::now();
             auto result = engine_->batch_generate_signals(batch_input);
             auto end = std::chrono::high_resolution_clock::now();
@@ -176,23 +188,28 @@ private:
         auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> async_latencies;
-        async_latencies.reserve(BENCHMARK_ITERATIONS / 5);
-        
-        for (int i = 0; i < BENCHMARK_ITERATIONS / 5; ++i) {
+        const int iterations = scaled(BENCHMARK_ITERATIONS / 5);
+        std::mutex latencies_mutex;
+        async_latencies.reserve(iterations);
+
+        for (int i = 0; i < iterations; ++i) {
             auto start = std::chrono::high_resolution_clock::now();
-            
-            bool completed = false;
+
+            std::atomic<bool> completed{false};
             torch::Tensor result;
-            
+
             engine_->async_generate_signal(test_input, [&](torch::Tensor async_result) {
                 auto end = std::chrono::high_resolution_clock::now();
                 auto latency_us = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
-                async_latencies.push_back(latency_us);
-                completed = true;
+                {
+                    std::lock_guard<std::mutex> lock(latencies_mutex);
+                    async_latencies.push_back(latency_us);
+                }
+                completed.store(true);
             });
-            
+
             // Wait for completion
-            while (!completed) {
+            while (!completed.load()) {
                 std::this_thread::sleep_for(std::chrono::microseconds(1));
             }
         }
@@ -207,15 +224,16 @@ private:
         auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         auto start_time = std::chrono::high_resolution_clock::now();
-        
-        for (int i = 0; i < BENCHMARK_ITERATIONS; ++i) {
+
+        const int iterations = scaled(BENCHMARK_ITERATIONS);
+        for (int i = 0; i < iterations; ++i) {
             engine_->generate_signal(test_input);
         }
-        
+
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
-        
-        double throughput_ops_per_sec = BENCHMARK_ITERATIONS / std::max(1.0, static_cast<double>(duration_sec));
+
+        double throughput_ops_per_sec = iterations / std::max(1.0, static_cast<double>(duration_sec));
         double throughput_orders_per_sec = throughput_ops_per_sec / 3.0; // Assuming 3 ops per order
         
         std::cout << "     Operations/sec: " << throughput_ops_per_sec << std::endl;
@@ -230,7 +248,7 @@ private:
         std::cout << "   Testing multi-thread throughput..." << std::endl;
         
         const int num_threads = 4;
-        const int iterations_per_thread = BENCHMARK_ITERATIONS / num_threads;
+        const int iterations_per_thread = std::max(1, scaled(BENCHMARK_ITERATIONS) / num_threads);
         
         auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
@@ -266,14 +284,15 @@ private:
         std::cout << "   Testing concurrent request handling..." << std::endl;
         
         const int concurrent_requests = 32;
-        const int iterations_per_request = 100;
+        const int requests = test_device().is_cuda() ? concurrent_requests : 4;
+        const int iterations_per_request = scaled(100);
         
         std::vector<std::thread> threads;
         std::atomic<int> completed_requests{0};
         
         auto start_time = std::chrono::high_resolution_clock::now();
         
-        for (int r = 0; r < concurrent_requests; ++r) {
+        for (int r = 0; r < requests; ++r) {
             threads.emplace_back([&, r]() {
                 auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
                 
@@ -292,11 +311,11 @@ private:
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
         
-        double total_ops = concurrent_requests * iterations_per_request;
+        double total_ops = requests * iterations_per_request;
         double throughput_ops_per_sec = total_ops / std::max(1.0, static_cast<double>(duration_sec));
-        
+
         std::cout << "     Concurrent ops/sec: " << throughput_ops_per_sec << std::endl;
-        std::cout << "     Concurrent requests: " << concurrent_requests << std::endl;
+        std::cout << "     Concurrent requests: " << requests << std::endl;
     }
     
     void test_memory_pressure() {
@@ -307,7 +326,8 @@ private:
         
         std::vector<double> memory_latencies;
         
-        for (int i = 0; i < 1000; ++i) {
+        const int iterations = scaled(1000);
+        for (int i = 0; i < iterations; ++i) {
             auto start = std::chrono::high_resolution_clock::now();
             auto result = engine_->batch_generate_signals(large_batch);
             auto end = std::chrono::high_resolution_clock::now();
@@ -328,14 +348,15 @@ private:
         // Sustained load test
         auto start_time = std::chrono::high_resolution_clock::now();
         
-        for (int i = 0; i < 5000; ++i) {
+        const int iterations = scaled(5000);
+        for (int i = 0; i < iterations; ++i) {
             engine_->batch_generate_signals(test_input);
         }
-        
+
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
-        
-        double sustained_throughput = (5000.0 * BATCH_SIZE) / std::max(1.0, static_cast<double>(duration_sec));
+
+        double sustained_throughput = (static_cast<double>(iterations) * BATCH_SIZE) / std::max(1.0, static_cast<double>(duration_sec));
         std::cout << "     Sustained throughput: " << sustained_throughput << " ops/sec" << std::endl;
     }
     
