@@ -7,6 +7,14 @@
 
 using namespace ArchNeuronX::Core::V4;
 
+static torch::Device test_device() {
+#ifdef USE_CUDA
+    return torch::Device(torch::kCUDA);
+#else
+    return torch::Device(torch::kCPU);
+#endif
+}
+
 class V4PerformanceTest {
 private:
     std::unique_ptr<UltraLowLatencyEngine> engine_;
@@ -91,7 +99,7 @@ public:
     
 private:
     void warmup_engine() {
-        auto warmup_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto warmup_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         for (int i = 0; i < WARMUP_ITERATIONS; ++i) {
             engine_->generate_signal(warmup_input);
@@ -103,7 +111,7 @@ private:
     void test_single_inference_latency() {
         std::cout << "   Testing single inference latency..." << std::endl;
         
-        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> latencies;
         latencies.reserve(BENCHMARK_ITERATIONS);
@@ -141,7 +149,7 @@ private:
     void test_batch_inference_latency() {
         std::cout << "   Testing batch inference latency..." << std::endl;
         
-        auto batch_input = torch::randn({BATCH_SIZE, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto batch_input = torch::randn({BATCH_SIZE, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> batch_latencies;
         batch_latencies.reserve(BENCHMARK_ITERATIONS / 10); // Fewer iterations for batch
@@ -165,7 +173,7 @@ private:
     void test_async_inference_latency() {
         std::cout << "   Testing async inference latency..." << std::endl;
         
-        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> async_latencies;
         async_latencies.reserve(BENCHMARK_ITERATIONS / 5);
@@ -196,7 +204,7 @@ private:
     void test_single_thread_throughput() {
         std::cout << "   Testing single-thread throughput..." << std::endl;
         
-        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         auto start_time = std::chrono::high_resolution_clock::now();
         
@@ -224,7 +232,7 @@ private:
         const int num_threads = 4;
         const int iterations_per_thread = BENCHMARK_ITERATIONS / num_threads;
         
-        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<std::thread> threads;
         std::atomic<int> completed_threads{0};
@@ -267,7 +275,7 @@ private:
         
         for (int r = 0; r < concurrent_requests; ++r) {
             threads.emplace_back([&, r]() {
-                auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+                auto test_input = torch::randn({1, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
                 
                 for (int i = 0; i < iterations_per_request; ++i) {
                     engine_->generate_signal(test_input);
@@ -295,7 +303,7 @@ private:
         std::cout << "   Testing memory pressure..." << std::endl;
         
         // Create large batch to test memory handling
-        auto large_batch = torch::randn({64, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto large_batch = torch::randn({64, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> memory_latencies;
         
@@ -315,7 +323,7 @@ private:
     void test_gpu_utilization() {
         std::cout << "   Testing GPU utilization..." << std::endl;
         
-        auto test_input = torch::randn({BATCH_SIZE, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(torch::kCUDA));
+        auto test_input = torch::randn({BATCH_SIZE, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         // Sustained load test
         auto start_time = std::chrono::high_resolution_clock::now();

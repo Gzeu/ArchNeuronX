@@ -175,12 +175,12 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     int seq_len = x.size(1);
     int hidden_dim = x.size(2);
     
-    auto positions = torch::arange(seq_len, preferred_device()).unsqueeze(1).expand({seq_len, hidden_dim});
+    auto positions = torch::arange(seq_len, preferred_device()).to(torch::kFloat).unsqueeze(1);
     auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, preferred_device()).to(torch::kFloat) * 
                                (-std::log(10000.0) / hidden_dim));
     
-    auto sin_encoding = torch::sin(positions.to(torch::kFloat) * div_term);
-    auto cos_encoding = torch::cos(positions.to(torch::kFloat) * div_term);
+    auto sin_encoding = torch::sin(positions * div_term).unsqueeze(0).expand({batch_size, seq_len, hidden_dim/2});
+    auto cos_encoding = torch::cos(positions * div_term).unsqueeze(0).expand({batch_size, seq_len, hidden_dim/2});
     
     auto encoding = torch::zeros_like(x);
     encoding.slice(2, 0, hidden_dim/2) = sin_encoding;
