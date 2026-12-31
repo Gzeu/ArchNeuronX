@@ -35,9 +35,8 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     
     // Build quantum transformer layers
     for (int i = 0; i < config_.num_layers; ++i) {
-        auto opts = torch::nn::TransformerEncoderLayerOptions()
-            .d_model(int64_t(config_.hidden_dim))
-            .nhead(int64_t(config_.num_heads))
+        auto opts = torch::nn::TransformerEncoderLayerOptions(
+                int64_t(config_.hidden_dim), int64_t(config_.num_heads))
             .dim_feedforward(int64_t(config_.hidden_dim * 4))
             .dropout(0.1)
             .activation(torch::kGELU);
