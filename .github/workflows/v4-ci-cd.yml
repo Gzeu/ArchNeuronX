@@ -389,18 +389,18 @@ jobs:
           const results = JSON.parse(fs.readFileSync('performance_comparison.json', 'utf8'));
           
           const comment = `
-          ## ð Performance Benchmark Results
+          ## 🚀 Performance Benchmark Results
           
           ### Latency Metrics
-          - **Average Latency**: ${results.latency.avg}Î¼s (Target: <20Î¼s) ${results.latency.avg < 20 ? 'â' : 'â'}
-          - **P99 Latency**: ${results.latency.p99}Î¼s (Target: <50Î¼s) ${results.latency.p99 < 50 ? 'â' : 'â'}
+          - **Average Latency**: ${results.latency.avg}μs (Target: <20μs) ${results.latency.avg < 20 ? '✅' : '❌'}
+          - **P99 Latency**: ${results.latency.p99}μs (Target: <50μs) ${results.latency.p99 < 50 ? '✅' : '❌'}
           
           ### Throughput Metrics
-          - **Peak Throughput**: ${results.throughput.peak} ops/sec (Target: >500K) ${results.throughput.peak > 500000 ? 'â' : 'â'}
+          - **Peak Throughput**: ${results.throughput.peak} ops/sec (Target: >500K) ${results.throughput.peak > 500000 ? '✅' : '❌'}
           - **Sustained Throughput**: ${results.throughput.sustained} ops/sec
           
           ### Overall Status
-          ${results.all_targets_met ? 'ð All v4.0 targets achieved!' : 'â ï¸ Some targets not met'}
+          ${results.all_targets_met ? '🎉 All v4.0 targets achieved!' : '⚠️ Some targets not met'}
           `;
           
           github.rest.issues.createComment({
@@ -520,7 +520,7 @@ jobs:
       with:
         status: success
         channel: '#deployments'
-        text: 'ð ArchNeuronX v4.0 deployed to production successfully!'
+        text: '🚀 ArchNeuronX v4.0 deployed to production successfully!'
       env:
         SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL || 'not-configured' }}
 
@@ -563,6 +563,6 @@ jobs:
       with:
         status: custom
         channel: '#deployments'
-        text: 'ð ArchNeuronX v4.0 rollback completed'
+        text: '🔄 ArchNeuronX v4.0 rollback completed'
       env:
         SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL || 'not-configured' }}
