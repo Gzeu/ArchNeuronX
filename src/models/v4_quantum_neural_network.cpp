@@ -5,6 +5,7 @@
 #endif
 #include <algorithm>
 #include <numeric>
+#include <future>
 
 namespace {
 torch::Device preferred_device() {
@@ -23,17 +24,18 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     : config_(config), last_reset_(std::chrono::high_resolution_clock::now()) {
     
     // Register module components
-    quantum_encoder_ = register_module("quantum_encoder", 
-        torch::nn::Linear(config_.input_dim, config_.hidden_dim));
-    quantum_decoder_ = register_module("quantum_decoder", 
-        torch::nn::Linear(config_.hidden_dim, config_.output_dim));
-    fast_classifier_ = register_module("fast_classifier", 
-        torch::nn::Linear(config_.hidden_dim, config_.output_dim));
-    final_norm_ = register_module("final_norm", torch::nn::LayerNorm(torch::nn::LayerNormOptions({config_.hidden_dim})));
+    quantum_encoder_ = register_module("quantum_encoder",
+        std::make_shared<torch::nn::LinearImpl>(config_.input_dim, config_.hidden_dim));
+    quantum_decoder_ = register_module("quantum_decoder",
+        std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.output_dim));
+    fast_classifier_ = register_module("fast_classifier",
+        std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.output_dim));
+    final_norm_ = register_module("final_norm",
+        std::make_shared<torch::nn::LayerNormImpl>(torch::nn::LayerNormOptions({config_.hidden_dim})));
     
     // Build quantum transformer layers
     for (int i = 0; i < config_.num_layers; ++i) {
-        auto transformer = std::make_shared<torch::nn::TransformerEncoderLayer>(
+        auto transformer = std::make_shared<torch::nn::TransformerEncoderLayerImpl>(
             torch::nn::TransformerEncoderLayerOptions(
                 torch::nn::TransformerEncoderLayerOptions::d_model(config_.hidden_dim)
                 .nhead(config_.num_heads)
@@ -47,7 +49,7 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     
     // Build entanglement layers
     for (int i = 0; i < config_.num_layers - 1; ++i) {
-        auto entanglement = std::make_shared<torch::nn::Linear>(config_.hidden_dim, config_.hidden_dim);
+        auto entanglement = std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.hidden_dim);
         entanglement_layers_.push_back(register_module("entanglement_" + std::to_string(i), entanglement));
     }
     
@@ -177,11 +179,11 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     int hidden_dim = x.size(2);
     
     auto positions = torch::arange(seq_len, preferred_device()).unsqueeze(1).expand({seq_len, hidden_dim});
-    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, preferred_device()).float() * 
+    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, preferred_device()).to(torch::kFloat) * 
                                (-std::log(10000.0) / hidden_dim));
     
-    auto sin_encoding = torch::sin(positions.float() * div_term);
-    auto cos_encoding = torch::cos(positions.float() * div_term);
+    auto sin_encoding = torch::sin(positions.to(torch::kFloat) * div_term);
+    auto cos_encoding = torch::cos(positions.to(torch::kFloat) * div_term);
     
     auto encoding = torch::zeros_like(x);
     encoding.slice(2, 0, hidden_dim/2) = sin_encoding;
@@ -195,7 +197,7 @@ torch::Tensor QuantumNeuralNetwork::layer_entanglement(torch::Tensor layer1, tor
     // Quantum entanglement between layers
     int idx = &layer1 - &layer2; // Simple hash for layer index
     
-    if (idx >= 0 && idx < entanglement_layers_.size()) {
+    if (idx >= 0 && idx < static_cast<ptrdiff_t>(entanglement_layers_.size())) {
         auto entangled = entanglement_layers_[idx]->forward(layer1);
         return torch::tanh(entangled * layer2); // Non-linear entanglement
     }
@@ -304,7 +306,7 @@ QuantumNeuralNetwork::PerformanceMetrics QuantumNeuralNetwork::get_performance_m
     auto now = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - last_reset_);
     
-    double throughput = inference_count_ / std::max(1.0, duration.count());
+    double throughput = inference_count_ / std::max(1.0, static_cast<double>(duration.count()));
     
     size_t memory_usage = 0;
     if (memory_pool_tensor_.defined()) {

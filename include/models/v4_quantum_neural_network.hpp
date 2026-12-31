@@ -36,6 +36,7 @@ public:
         
         // Performance optimization
         bool use_mixed_precision = true;  // FP16 for tensor cores
+        bool enable_tensor_cores = true;  // Tensor core mixed precision
         bool use_cuda_graphs = true;      // Pre-compiled inference graphs
         bool use_memory_pool = true;       // Zero-allocation inference
         bool enable_async_execution = true; // Pipeline parallelism
@@ -62,8 +63,8 @@ private:
     // Quantum-inspired core components
     torch::nn::Linear quantum_encoder_{nullptr};
     torch::nn::Linear quantum_decoder_{nullptr};
-    torch::nn::ModuleList quantum_transformers_;
-    torch::nn::ModuleList entanglement_layers_;
+    std::vector<std::shared_ptr<torch::nn::TransformerEncoderLayerImpl>> quantum_transformers_;
+    std::vector<std::shared_ptr<torch::nn::LinearImpl>> entanglement_layers_;
     
     // Ultra-low latency components
     torch::nn::Linear fast_classifier_{nullptr};
