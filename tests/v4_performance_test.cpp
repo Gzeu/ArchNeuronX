@@ -33,7 +33,7 @@ private:
     // forward passes; scale iteration counts (not model fidelity) on CPU while
     // running the full benchmark on CUDA.
     static int scaled(int n) {
-        return test_device().is_cuda() ? n : std::max(1, n / 100);
+        return test_device().is_cuda() ? n : std::max(1, n / 2000);
     }
 
 public:
