@@ -389,6 +389,7 @@ private:
         std::cout << "\n   Overall v4.0 Status: " << (all_targets_met ? "🎉 MARKET-DOMINATING!" : "⚠️  OPTIMIZATION NEEDED") << std::endl;
     }
 
+public:
     void write_json(const std::string& path) {
         auto metrics = engine_->get_metrics();
         std::ofstream out(path);
