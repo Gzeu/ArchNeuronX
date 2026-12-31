@@ -2,9 +2,11 @@
 
 #include "models/v4_quantum_neural_network.hpp"
 #include <torch/torch.h>
+#ifdef USE_CUDA
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
 #include <cufftdx.h>
+#endif
 #include <memory>
 #include <vector>
 #include <atomic>
@@ -76,7 +78,9 @@ private:
     // Memory optimization
     void* pinned_memory_pool_{nullptr};
     size_t pinned_memory_size_{0};
+#ifdef USE_CUDA
     std::vector<cudaStream_t> execution_streams_;
+#endif
     
     // Performance tracking
     std::atomic<uint64_t> total_requests_{0};

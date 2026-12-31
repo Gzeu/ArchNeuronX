@@ -1,8 +1,10 @@
 #pragma once
 
 #include <torch/torch.h>
+#ifdef USE_CUDA
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
+#endif
 #include <memory>
 #include <vector>
 #include <string>
@@ -68,8 +70,10 @@ private:
     torch::nn::LayerNorm final_norm_{nullptr};
     
     // CUDA optimization
+#ifdef USE_CUDA
     std::vector<cudaStream_t> inference_streams_;
     std::unique_ptr<cublasHandle_t> cublas_handle_;
+#endif
     torch::Tensor memory_pool_tensor_;
     
     // Performance tracking

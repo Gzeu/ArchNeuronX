@@ -1,8 +1,19 @@
 #include "models/v4_quantum_neural_network.hpp"
+#ifdef USE_CUDA
 #include <cuda_profiler_api.h>
 #include <nvToolsExt.h>
+#endif
 #include <algorithm>
 #include <numeric>
+
+namespace {
+torch::Device preferred_device() {
+#ifdef USE_CUDA
+    if (torch::cuda::is_available()) return torch::Device(torch::kCUDA);
+#endif
+    return torch::Device(torch::kCPU);
+}
+}
 
 namespace ArchNeuronX {
 namespace Models {
@@ -47,7 +58,7 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     }
     
     // Move to GPU and optimize
-    this->to(torch::kCUDA);
+    this->to(preferred_device());
     optimize_for_hardware();
 }
 
@@ -59,12 +70,12 @@ torch::Tensor QuantumNeuralNetwork::forward(torch::Tensor x) {
     TORCH_CHECK(x.size(2) == config_.input_dim, "Input dimension mismatch");
     
     // Move to GPU if needed
-    if (!x.is_cuda()) {
-        x = x.to(torch::kCUDA);
+    if (!x.device().is_same(preferred_device())) {
+        x = x.to(preferred_device());
     }
     
     // Mixed precision optimization
-    if (config_.use_mixed_precision) {
+    if (config_.use_mixed_precision && preferred_device().is_cuda()) {
         return mixed_precision_forward(x);
     }
     
@@ -165,8 +176,8 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     int seq_len = x.size(1);
     int hidden_dim = x.size(2);
     
-    auto positions = torch::arange(seq_len, torch::kCUDA).unsqueeze(1).expand({seq_len, hidden_dim});
-    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, torch::kCUDA).float() * 
+    auto positions = torch::arange(seq_len, preferred_device()).unsqueeze(1).expand({seq_len, hidden_dim});
+    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, preferred_device()).float() * 
                                (-std::log(10000.0) / hidden_dim));
     
     auto sin_encoding = torch::sin(positions.float() * div_term);
@@ -226,22 +237,25 @@ void QuantumNeuralNetwork::setup_memory_pools() {
     
     // Pre-allocate memory pool tensors
     memory_pool_tensor_ = torch::empty({config_.max_batch_size, 512, config_.hidden_dim}, 
-                                       torch::TensorOptions().device(torch::kCUDA).dtype(torch::kFloat));
+                                       torch::TensorOptions().device(preferred_device()).dtype(torch::kFloat));
     
-    // Setup CUDA streams
-    inference_streams_.resize(config_.inference_streams);
-    for (int i = 0; i < config_.inference_streams; ++i) {
-        cudaStreamCreate(&inference_streams_[i]);
+    // Setup CUDA streams and cuBLAS handle only on GPU builds/devices
+#ifdef USE_CUDA
+    if (preferred_device().is_cuda()) {
+        inference_streams_.resize(config_.inference_streams);
+        for (int i = 0; i < config_.inference_streams; ++i) {
+            cudaStreamCreate(&inference_streams_[i]);
+        }
+        cublas_handle_ = std::make_unique<cublasHandle_t>();
+        cublasCreate(cublas_handle_.get());
     }
-    
-    // Setup cuBLAS handle
-    cublas_handle_ = std::make_unique<cublasHandle_t>();
-    cublasCreate(cublas_handle_.get());
+#endif
 }
 
 void QuantumNeuralNetwork::precompile_cuda_graphs() {
     if (!config_.use_cuda_graphs) return;
-    
+#ifdef USE_CUDA
+    if (!preferred_device().is_cuda()) return;
     // Capture inference graph for maximum performance
     cudaGraph_t graph;
     cudaStream_t stream;
@@ -251,7 +265,7 @@ void QuantumNeuralNetwork::precompile_cuda_graphs() {
     cudaStreamBeginCapture(stream, cudaStreamCaptureModeGlobal);
     
     // Dummy inference for graph capture
-    auto dummy_input = torch::randn({1, 512, config_.input_dim}, torch::TensorOptions().device(torch::kCUDA));
+    auto dummy_input = torch::randn({1, 512, config_.input_dim}, torch::TensorOptions().device(preferred_device()));
     forward(dummy_input);
     
     // End graph capture
@@ -262,13 +276,16 @@ void QuantumNeuralNetwork::precompile_cuda_graphs() {
     cudaGraphInstantiate(&graphExec, graph, nullptr, nullptr, 0);
     
     cudaStreamDestroy(stream);
+#endif
 }
 
 void QuantumNeuralNetwork::optimize_for_hardware() {
     // Enable Tensor Core usage
     if (config_.enable_tensor_cores) {
         // Enable mixed precision and tensor cores
+#ifdef USE_CUDA
         torch::autocast::set_enabled(true);
+#endif
     }
     
     // Optimize memory layout
@@ -278,7 +295,7 @@ void QuantumNeuralNetwork::optimize_for_hardware() {
     if (config_.preallocate_tensors) {
         // Pre-allocate for maximum batch size
         auto dummy_batch = torch::zeros({config_.max_batch_size, 512, config_.input_dim}, 
-                                      torch::TensorOptions().device(torch::kCUDA));
+                                      torch::TensorOptions().device(preferred_device()));
         forward(dummy_batch); // Warm up
     }
 }

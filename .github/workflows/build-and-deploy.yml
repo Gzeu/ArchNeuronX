@@ -72,7 +72,7 @@ jobs:
           mkdir -p build
           rm -rf build
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DUSE_CUDA=OFF
-          cmake --build build --target archneuronx --parallel $(nproc)
+          cmake --build build --target archneuronx archneuronx_tests --parallel $(nproc)
           
       - name: Run Tests
         run: |
