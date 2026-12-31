@@ -340,6 +340,10 @@ target_link_libraries(v4_performance_test
     Threads::Threads
 )
 
+if(NUMA_LIBRARY)
+    target_link_libraries(v4_performance_test PRIVATE ${NUMA_LIBRARY})
+endif()
+
 target_include_directories(v4_performance_test PRIVATE include)
 
 # ============================================================
