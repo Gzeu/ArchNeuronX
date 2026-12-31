@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX CUDA)
+project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX)
 
 # ============================================================
 # C++20 standard with v4.0 optimizations
