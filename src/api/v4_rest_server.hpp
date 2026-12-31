@@ -94,7 +94,7 @@ private:
     /**
      * @brief Setup v4.0 API endpoints
      */
-    setup_v4_endpoints();
+    void setup_v4_endpoints();
     
     /**
      * @brief Worker thread for request processing
