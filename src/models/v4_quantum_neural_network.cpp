@@ -1,4 +1,5 @@
 #include "models/v4_quantum_neural_network.hpp"
+#include <ATen/autocast_mode.h>
 #ifdef USE_CUDA
 #include <cuda_profiler_api.h>
 #include <nvToolsExt.h>
@@ -281,7 +282,7 @@ void QuantumNeuralNetwork::optimize_for_hardware() {
     if (config_.enable_tensor_cores) {
         // Enable mixed precision and tensor cores
 #ifdef USE_CUDA
-        torch::autocast::set_enabled(true);
+        at::autocast::set_autocast_enabled(at::kCUDA, true);
 #endif
     }
     
