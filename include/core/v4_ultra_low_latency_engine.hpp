@@ -5,7 +5,6 @@
 #ifdef USE_CUDA
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
-#include <cufftdx.h>
 #endif
 #include <memory>
 #include <vector>
@@ -23,7 +22,7 @@ namespace V4 {
 /**
  * @brief Ultra-low latency execution engine for v4.0
  * 
- * Achieves <20μs latency with 500K+ orders/sec throughput using
+ * Achieves <20Î¼s latency with 500K+ orders/sec throughput using
  * quantum neural networks and hardware optimization.
  */
 class UltraLowLatencyEngine {
