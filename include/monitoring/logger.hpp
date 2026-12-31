@@ -6,7 +6,6 @@
 #include <string>
 #include <string_view>
 #include <memory>
-#include <format>  // C++20
 
 #ifdef USE_SPDLOG
 #include <spdlog/spdlog.h>
