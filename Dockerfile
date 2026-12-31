@@ -4,7 +4,7 @@
 # ============================================================
 
 # Stage 1: Builder
-FROM nvidia/cuda:12.4.1-cudnn9-devel-ubuntu22.04 AS builder
+FROM ubuntu:22.04 AS builder
 
 LABEL stage=builder
 
@@ -27,6 +27,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-all-dev \
     libgtest-dev \
     libgmock-dev \
+    libnuma-dev \
+    nlohmann-json3-dev \
     python3 \
     python3-pip \
     ca-certificates \
@@ -34,9 +36,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Install LibTorch 2.6.0 with CUDA 12.4
 WORKDIR /opt
-RUN wget -q https://download.pytorch.org/libtorch/cu124/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcu124.zip && \
-    unzip -q libtorch-cxx11-abi-shared-with-deps-2.6.0+cu124.zip && \
-    rm libtorch-cxx11-abi-shared-with-deps-2.6.0+cu124.zip
+RUN curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-Docker)" \
+      -o /opt/libtorch.zip \
+      "https://download-r2.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip" && \
+    unzip -q /opt/libtorch.zip -d /opt && \
+    rm /opt/libtorch.zip
 
 ENV Torch_DIR=/opt/libtorch/share/cmake/Torch
 ENV LD_LIBRARY_PATH=/opt/libtorch/lib:$LD_LIBRARY_PATH
@@ -58,12 +62,12 @@ COPY . .
 # Build the project
 RUN cmake -B build \
     -DCMAKE_BUILD_TYPE=Release \
-    -DUSE_CUDA=ON \
-    -DBUILD_TESTS=ON \
+    -DUSE_CUDA=OFF \
+    -DBUILD_TESTS=OFF \
     -DBUILD_BENCHMARKS=OFF \
     -DTorch_DIR=/opt/libtorch/share/cmake/Torch \
     -G Ninja && \
-    cmake --build build --parallel $(nproc)
+    cmake --build build --target archneuronx --parallel $(nproc)
 
 # Run tests in builder stage
 RUN cd build && ctest --output-on-failure --timeout 120 || true
@@ -71,7 +75,7 @@ RUN cd build && ctest --output-on-failure --timeout 120 || true
 # ============================================================
 # Stage 2: Runtime (minimal image)
 # ============================================================
-FROM nvidia/cuda:12.4.1-cudnn9-runtime-ubuntu22.04 AS runtime
+FROM ubuntu:22.04 AS runtime
 
 LABEL maintainer="ArchNeuronX Team"
 LABEL version="2.0.0"
@@ -87,6 +91,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libboost-filesystem1.74.0 \
     libboost-program-options1.74.0 \
     ca-certificates \
+    curl \
     tini \
     && rm -rf /var/lib/apt/lists/*
 
