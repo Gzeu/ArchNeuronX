@@ -71,7 +71,7 @@ private:
     // Execution infrastructure
     std::vector<std::thread> inference_threads_;
     std::queue<std::function<void()>> request_queue_;
-    std::mutex queue_mutex_;
+    mutable std::mutex queue_mutex_;
     std::condition_variable queue_cv_;
     std::atomic<bool> running_{false};
     

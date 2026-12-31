@@ -204,7 +204,7 @@ UltraLowLatencyEngine::EngineMetrics UltraLowLatencyEngine::get_metrics() const 
     auto now = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - engine_start_);
     
-    double throughput = total_requests_ / std::max(1.0, duration.count());
+    double throughput = static_cast<double>(total_requests_.load()) / std::max(1.0, static_cast<double>(duration.count()));
     
     size_t queue_depth = 0;
     {
@@ -329,7 +329,7 @@ void UltraLowLatencyEngine::benchmark_performance() {
     auto throughput_end = std::chrono::high_resolution_clock::now();
     
     auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(throughput_end - throughput_start).count();
-    double throughput_ops_per_sec = (test_iterations * batch_size) / std::max(1.0, duration_sec);
+    double throughput_ops_per_sec = (test_iterations * batch_size) / std::max(1.0, static_cast<double>(duration_sec));
     
     // Print results
     std::cout << "Latency Metrics (microseconds):" << std::endl;
