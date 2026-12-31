@@ -207,7 +207,7 @@ private:
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
         
-        double throughput_ops_per_sec = BENCHMARK_ITERATIONS / std::max(1.0, duration_sec);
+        double throughput_ops_per_sec = BENCHMARK_ITERATIONS / std::max(1.0, static_cast<double>(duration_sec));
         double throughput_orders_per_sec = throughput_ops_per_sec / 3.0; // Assuming 3 ops per order
         
         std::cout << "     Operations/sec: " << throughput_ops_per_sec << std::endl;
@@ -248,7 +248,7 @@ private:
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
         
         double total_ops = num_threads * iterations_per_thread;
-        double throughput_ops_per_sec = total_ops / std::max(1.0, duration_sec);
+        double throughput_ops_per_sec = total_ops / std::max(1.0, static_cast<double>(duration_sec));
         
         std::cout << "     Multi-thread ops/sec: " << throughput_ops_per_sec << std::endl;
         std::cout << "     Threads used: " << num_threads << std::endl;
@@ -285,7 +285,7 @@ private:
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
         
         double total_ops = concurrent_requests * iterations_per_request;
-        double throughput_ops_per_sec = total_ops / std::max(1.0, duration_sec);
+        double throughput_ops_per_sec = total_ops / std::max(1.0, static_cast<double>(duration_sec));
         
         std::cout << "     Concurrent ops/sec: " << throughput_ops_per_sec << std::endl;
         std::cout << "     Concurrent requests: " << concurrent_requests << std::endl;
@@ -327,7 +327,7 @@ private:
         auto end_time = std::chrono::high_resolution_clock::now();
         auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(end_time - start_time).count();
         
-        double sustained_throughput = (5000.0 * BATCH_SIZE) / std::max(1.0, duration_sec);
+        double sustained_throughput = (5000.0 * BATCH_SIZE) / std::max(1.0, static_cast<double>(duration_sec));
         std::cout << "     Sustained throughput: " << sustained_throughput << " ops/sec" << std::endl;
     }
     

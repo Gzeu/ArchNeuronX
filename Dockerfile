@@ -4,7 +4,7 @@
 # ============================================================
 
 # Stage 1: Builder
-FROM ubuntu:22.04 AS builder
+FROM ubuntu:24.04 AS builder
 
 LABEL stage=builder
 
@@ -75,7 +75,7 @@ RUN cd build && ctest --output-on-failure --timeout 120 || true
 # ============================================================
 # Stage 2: Runtime (minimal image)
 # ============================================================
-FROM ubuntu:22.04 AS runtime
+FROM ubuntu:24.04 AS runtime
 
 LABEL maintainer="ArchNeuronX Team"
 LABEL version="2.0.0"
@@ -87,9 +87,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3 \
     libcurl4 \
-    libboost-system1.74.0 \
-    libboost-filesystem1.74.0 \
-    libboost-program-options1.74.0 \
+    libboost-system1.83.0 \
+    libboost-filesystem1.83.0 \
+    libboost-program-options1.83.0 \
     ca-certificates \
     curl \
     tini \
