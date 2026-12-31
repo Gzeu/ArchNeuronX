@@ -57,7 +57,7 @@ jobs:
       - name: Download LibTorch
         run: |
           if [ ! -f "libtorch/libtorch/libtorch.so" ]; then
-            curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download.pytorch.org/libtorch/whl/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
+            curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download-r2.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
             unzip -q libtorch.zip -d libtorch
             rm libtorch.zip
           fi
