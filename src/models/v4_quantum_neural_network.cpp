@@ -37,12 +37,8 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     for (int i = 0; i < config_.num_layers; ++i) {
         auto transformer = std::make_shared<torch::nn::TransformerEncoderLayerImpl>(
             torch::nn::TransformerEncoderLayerOptions(
-                torch::nn::TransformerEncoderLayerOptions::d_model(config_.hidden_dim)
-                .nhead(config_.num_heads)
-                .dim_feedforward(config_.hidden_dim * 4)
-                .dropout(0.1)
-                .activation(torch::kGELU)
-            )
+                config_.hidden_dim, config_.num_heads, config_.hidden_dim * 4, 0.1
+            ).activation(torch::kGELU)
         );
         quantum_transformers_.push_back(register_module("quantum_transformer_" + std::to_string(i), transformer));
     }
@@ -72,7 +68,7 @@ torch::Tensor QuantumNeuralNetwork::forward(torch::Tensor x) {
     TORCH_CHECK(x.size(2) == config_.input_dim, "Input dimension mismatch");
     
     // Move to GPU if needed
-    if (!x.device().is_same(preferred_device())) {
+    if (x.device() != preferred_device()) {
         x = x.to(preferred_device());
     }
     
@@ -147,7 +143,7 @@ void QuantumNeuralNetwork::async_infer(torch::Tensor x, std::function<void(torch
 
 torch::Tensor QuantumNeuralNetwork::quantum_attention(torch::Tensor q, torch::Tensor k, torch::Tensor v) {
     if (!config_.quantum_attention) {
-        return torch::nn::functional::scaled_dot_product_attention(q, k, v);
+        return at::scaled_dot_product_attention(q, k, v);
     }
     
     // Quantum-inspired attention with entanglement
@@ -161,7 +157,7 @@ torch::Tensor QuantumNeuralNetwork::quantum_attention(torch::Tensor q, torch::Te
     v = v.view({batch_size, seq_len, config_.num_heads, head_dim}).transpose(1, 2);
     
     // Standard attention
-    auto attention = torch::nn::functional::scaled_dot_product_attention(q, k, v);
+    auto attention = at::scaled_dot_product_attention(q, k, v);
     
     // Quantum superposition - add quantum noise for exploration
     if (this->is_training()) {
