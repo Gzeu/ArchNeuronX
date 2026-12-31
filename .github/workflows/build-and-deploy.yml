@@ -57,7 +57,7 @@ jobs:
             
       - name: Download LibTorch
         run: |
-          if [ ! -f "libtorch/libtorch/libtorch.so" ]; then
+          if [ ! -f "third_party/libtorch-2.6/lib/libtorch.so" ]; then
             curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download-r2.pytorch.org/libtorch/cpu/libtorch-cxx11-abi-shared-with-deps-2.6.0%2Bcpu.zip"
             unzip -q libtorch.zip -d libtorch
             mkdir -p third_party
@@ -110,8 +110,8 @@ jobs:
     steps:
       - name: Deploy to production
         run: |
-          echo "🚀 Deploying ArchNeuronX to production..."
-          echo "✅ Tests passed"
-          echo "✅ Build completed"
-          echo "✅ Docker images pushed"
-          echo "✅ Ready for production deployment"
+          echo "ð Deploying ArchNeuronX to production..."
+          echo "â Tests passed"
+          echo "â Build completed"
+          echo "â Docker images pushed"
+          echo "â Ready for production deployment"
