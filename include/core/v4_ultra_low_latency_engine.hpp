@@ -2,9 +2,10 @@
 
 #include "models/v4_quantum_neural_network.hpp"
 #include <torch/torch.h>
+#ifdef USE_CUDA
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
-#include <cufftdx.h>
+#endif
 #include <memory>
 #include <vector>
 #include <atomic>
@@ -21,7 +22,7 @@ namespace V4 {
 /**
  * @brief Ultra-low latency execution engine for v4.0
  * 
- * Achieves <20μs latency with 500K+ orders/sec throughput using
+ * Achieves <20Î¼s latency with 500K+ orders/sec throughput using
  * quantum neural networks and hardware optimization.
  */
 class UltraLowLatencyEngine {
@@ -69,14 +70,16 @@ private:
     // Execution infrastructure
     std::vector<std::thread> inference_threads_;
     std::queue<std::function<void()>> request_queue_;
-    std::mutex queue_mutex_;
+    mutable std::mutex queue_mutex_;
     std::condition_variable queue_cv_;
     std::atomic<bool> running_{false};
     
     // Memory optimization
     void* pinned_memory_pool_{nullptr};
     size_t pinned_memory_size_{0};
+#ifdef USE_CUDA
     std::vector<cudaStream_t> execution_streams_;
+#endif
     
     // Performance tracking
     std::atomic<uint64_t> total_requests_{0};

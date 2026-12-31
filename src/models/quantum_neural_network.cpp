@@ -1,4 +1,5 @@
 #include "quantum_neural_network.hpp"
+#include <torch/serialize.h>
 #include <cmath>
 #include <random>
 #include <chrono>
@@ -155,11 +156,42 @@ void QuantumNeuralNetwork::optimize_quantum_parameters() {
 }
 
 void QuantumNeuralNetwork::save_model(const std::string& path) {
-    torch::save(*this, path);
+    // Serialize the network's actual state tensors (torch::save(*this, ...) is
+    // only defined for Tensor / ScriptModule, not arbitrary C++ classes).
+    torch::serialize::OutputArchive archive;
+    archive.write("quantum_weights", quantum_weights_);
+    archive.write("quantum_biases", quantum_biases_);
+    archive.write("entanglement_matrix", entanglement_matrix_);
+    archive.write("phase_shifts", phase_shifts_);
+    archive.write("state_amplitudes", quantum_state_.amplitudes);
+    archive.write("state_phases", quantum_state_.phases);
+    archive.write("state_entanglement", quantum_state_.entanglement_matrix);
+    archive.write("coherence", torch::tensor(quantum_state_.coherence));
+    archive.write("accuracy", torch::tensor(accuracy_));
+    archive.write("current_loss", torch::tensor(current_loss_));
+    archive.write("training_step", torch::tensor(training_step_));
+    archive.save_to(path);
 }
 
 void QuantumNeuralNetwork::load_model(const std::string& path) {
-    torch::load(*this, path);
+    torch::serialize::InputArchive archive;
+    archive.load_from(path);
+    archive.read("quantum_weights", quantum_weights_);
+    archive.read("quantum_biases", quantum_biases_);
+    archive.read("entanglement_matrix", entanglement_matrix_);
+    archive.read("phase_shifts", phase_shifts_);
+    archive.read("state_amplitudes", quantum_state_.amplitudes);
+    archive.read("state_phases", quantum_state_.phases);
+    archive.read("state_entanglement", quantum_state_.entanglement_matrix);
+    torch::Tensor scalar;
+    archive.read("coherence", scalar);
+    quantum_state_.coherence = scalar.item<double>();
+    archive.read("accuracy", scalar);
+    accuracy_ = scalar.item<double>();
+    archive.read("current_loss", scalar);
+    current_loss_ = scalar.item<double>();
+    archive.read("training_step", scalar);
+    training_step_ = scalar.item<int>();
 }
 
 QuantumNeuralNetwork::QuantumState QuantumNeuralNetwork::get_quantum_state() const {

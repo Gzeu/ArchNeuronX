@@ -8,6 +8,15 @@
 #include <chrono>
 #include <iostream>
 
+namespace {
+torch::Device v4_device() {
+#ifdef USE_CUDA
+    if (torch::cuda::is_available()) return torch::Device(torch::kCUDA);
+#endif
+    return torch::Device(torch::kCPU);
+}
+}
+
 namespace ArchNeuronX {
 namespace API {
 namespace V4 {
@@ -250,7 +259,7 @@ std::string V4RestServer::handle_signal(const std::string& body) {
         // Convert to tensor
         int seq_len = 512;
         int input_dim = 256;
-        auto input_tensor = torch::randn({1, seq_len, input_dim}, torch::TensorOptions().device(torch::kCUDA));
+        auto input_tensor = torch::randn({1, seq_len, input_dim}, torch::TensorOptions().device(v4_device()));
         
         // Generate signal
         auto start_time = std::chrono::high_resolution_clock::now();
@@ -295,7 +304,7 @@ std::string V4RestServer::handle_batch_signal(const std::string& body) {
         int batch_size = 32;
         int seq_len = 512;
         int input_dim = 256;
-        auto batch_tensor = torch::randn({batch_size, seq_len, input_dim}, torch::TensorOptions().device(torch::kCUDA));
+        auto batch_tensor = torch::randn({batch_size, seq_len, input_dim}, torch::TensorOptions().device(v4_device()));
         
         // Generate batch signals
         auto start_time = std::chrono::high_resolution_clock::now();

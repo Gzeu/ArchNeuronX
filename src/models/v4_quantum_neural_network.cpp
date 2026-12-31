@@ -1,8 +1,21 @@
 #include "models/v4_quantum_neural_network.hpp"
+#include <ATen/autocast_mode.h>
+#ifdef USE_CUDA
 #include <cuda_profiler_api.h>
 #include <nvToolsExt.h>
+#endif
 #include <algorithm>
 #include <numeric>
+#include <future>
+
+namespace {
+torch::Device preferred_device() {
+#ifdef USE_CUDA
+    if (torch::cuda::is_available()) return torch::Device(torch::kCUDA);
+#endif
+    return torch::Device(torch::kCPU);
+}
+}
 
 namespace ArchNeuronX {
 namespace Models {
@@ -12,31 +25,29 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     : config_(config), last_reset_(std::chrono::high_resolution_clock::now()) {
     
     // Register module components
-    quantum_encoder_ = register_module("quantum_encoder", 
-        torch::nn::Linear(config_.input_dim, config_.hidden_dim));
-    quantum_decoder_ = register_module("quantum_decoder", 
-        torch::nn::Linear(config_.hidden_dim, config_.output_dim));
-    fast_classifier_ = register_module("fast_classifier", 
-        torch::nn::Linear(config_.hidden_dim, config_.output_dim));
-    final_norm_ = register_module("final_norm", torch::nn::LayerNorm(torch::nn::LayerNormOptions({config_.hidden_dim})));
+    quantum_encoder_ = register_module("quantum_encoder",
+        std::make_shared<torch::nn::LinearImpl>(config_.input_dim, config_.hidden_dim));
+    quantum_decoder_ = register_module("quantum_decoder",
+        std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.output_dim));
+    fast_classifier_ = register_module("fast_classifier",
+        std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.output_dim));
+    final_norm_ = register_module("final_norm",
+        std::make_shared<torch::nn::LayerNormImpl>(torch::nn::LayerNormOptions({config_.hidden_dim})));
     
     // Build quantum transformer layers
     for (int i = 0; i < config_.num_layers; ++i) {
-        auto transformer = std::make_shared<torch::nn::TransformerEncoderLayer>(
-            torch::nn::TransformerEncoderLayerOptions(
-                torch::nn::TransformerEncoderLayerOptions::d_model(config_.hidden_dim)
-                .nhead(config_.num_heads)
-                .dim_feedforward(config_.hidden_dim * 4)
-                .dropout(0.1)
-                .activation(torch::kGELU)
-            )
-        );
+        auto opts = torch::nn::TransformerEncoderLayerOptions(
+                int64_t(config_.hidden_dim), int64_t(config_.num_heads))
+            .dim_feedforward(int64_t(config_.hidden_dim * 4))
+            .dropout(0.1)
+            .activation(torch::kGELU);
+        auto transformer = std::make_shared<torch::nn::TransformerEncoderLayerImpl>(opts);
         quantum_transformers_.push_back(register_module("quantum_transformer_" + std::to_string(i), transformer));
     }
     
     // Build entanglement layers
     for (int i = 0; i < config_.num_layers - 1; ++i) {
-        auto entanglement = std::make_shared<torch::nn::Linear>(config_.hidden_dim, config_.hidden_dim);
+        auto entanglement = std::make_shared<torch::nn::LinearImpl>(config_.hidden_dim, config_.hidden_dim);
         entanglement_layers_.push_back(register_module("entanglement_" + std::to_string(i), entanglement));
     }
     
@@ -47,7 +58,7 @@ QuantumNeuralNetwork::QuantumNeuralNetwork(const V4Config& config)
     }
     
     // Move to GPU and optimize
-    this->to(torch::kCUDA);
+    this->to(preferred_device());
     optimize_for_hardware();
 }
 
@@ -59,12 +70,12 @@ torch::Tensor QuantumNeuralNetwork::forward(torch::Tensor x) {
     TORCH_CHECK(x.size(2) == config_.input_dim, "Input dimension mismatch");
     
     // Move to GPU if needed
-    if (!x.is_cuda()) {
-        x = x.to(torch::kCUDA);
+    if (x.device() != preferred_device()) {
+        x = x.to(preferred_device());
     }
     
     // Mixed precision optimization
-    if (config_.use_mixed_precision) {
+    if (config_.use_mixed_precision && preferred_device().is_cuda()) {
         return mixed_precision_forward(x);
     }
     
@@ -82,7 +93,7 @@ torch::Tensor QuantumNeuralNetwork::forward(torch::Tensor x) {
         
         // Layer entanglement (except last layer)
         if (config_.entanglement_layers && i < config_.num_layers - 1) {
-            auto entangled = layer_entanglement(current, encoded);
+            auto entangled = layer_entanglement(current, encoded, i);
             current = 0.7 * current + 0.3 * entangled; // Quantum superposition
         }
     }
@@ -134,7 +145,7 @@ void QuantumNeuralNetwork::async_infer(torch::Tensor x, std::function<void(torch
 
 torch::Tensor QuantumNeuralNetwork::quantum_attention(torch::Tensor q, torch::Tensor k, torch::Tensor v) {
     if (!config_.quantum_attention) {
-        return torch::nn::functional::scaled_dot_product_attention(q, k, v);
+        return at::scaled_dot_product_attention(q, k, v);
     }
     
     // Quantum-inspired attention with entanglement
@@ -148,7 +159,7 @@ torch::Tensor QuantumNeuralNetwork::quantum_attention(torch::Tensor q, torch::Te
     v = v.view({batch_size, seq_len, config_.num_heads, head_dim}).transpose(1, 2);
     
     // Standard attention
-    auto attention = torch::nn::functional::scaled_dot_product_attention(q, k, v);
+    auto attention = at::scaled_dot_product_attention(q, k, v);
     
     // Quantum superposition - add quantum noise for exploration
     if (this->is_training()) {
@@ -165,12 +176,12 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     int seq_len = x.size(1);
     int hidden_dim = x.size(2);
     
-    auto positions = torch::arange(seq_len, torch::kCUDA).unsqueeze(1).expand({seq_len, hidden_dim});
-    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, torch::kCUDA).float() * 
+    auto positions = torch::arange(seq_len, preferred_device()).to(torch::kFloat).unsqueeze(1);
+    auto div_term = torch::exp(torch::arange(0, hidden_dim, 2, preferred_device()).to(torch::kFloat) * 
                                (-std::log(10000.0) / hidden_dim));
     
-    auto sin_encoding = torch::sin(positions.float() * div_term);
-    auto cos_encoding = torch::cos(positions.float() * div_term);
+    auto sin_encoding = torch::sin(positions * div_term).unsqueeze(0).expand({batch_size, seq_len, hidden_dim/2});
+    auto cos_encoding = torch::cos(positions * div_term).unsqueeze(0).expand({batch_size, seq_len, hidden_dim/2});
     
     auto encoding = torch::zeros_like(x);
     encoding.slice(2, 0, hidden_dim/2) = sin_encoding;
@@ -180,15 +191,13 @@ torch::Tensor QuantumNeuralNetwork::superposition_encode(torch::Tensor x) {
     return 0.8 * x + 0.2 * encoding;
 }
 
-torch::Tensor QuantumNeuralNetwork::layer_entanglement(torch::Tensor layer1, torch::Tensor layer2) {
+torch::Tensor QuantumNeuralNetwork::layer_entanglement(torch::Tensor layer1, torch::Tensor layer2, int layer_idx) {
     // Quantum entanglement between layers
-    int idx = &layer1 - &layer2; // Simple hash for layer index
-    
-    if (idx >= 0 && idx < entanglement_layers_.size()) {
-        auto entangled = entanglement_layers_[idx]->forward(layer1);
+    if (layer_idx >= 0 && layer_idx < static_cast<int>(entanglement_layers_.size())) {
+        auto entangled = entanglement_layers_[layer_idx]->forward(layer1);
         return torch::tanh(entangled * layer2); // Non-linear entanglement
     }
-    
+
     return layer1;
 }
 
@@ -208,7 +217,7 @@ torch::Tensor QuantumNeuralNetwork::mixed_precision_forward(torch::Tensor x) {
         current_half = quantum_transformers_[i]->forward(current_half);
         
         if (config_.entanglement_layers && i < config_.num_layers - 1) {
-            auto entangled_half = layer_entanglement(current_half, encoded_half);
+            auto entangled_half = layer_entanglement(current_half, encoded_half, i);
             current_half = 0.7 * current_half + 0.3 * entangled_half;
         }
     }
@@ -226,22 +235,25 @@ void QuantumNeuralNetwork::setup_memory_pools() {
     
     // Pre-allocate memory pool tensors
     memory_pool_tensor_ = torch::empty({config_.max_batch_size, 512, config_.hidden_dim}, 
-                                       torch::TensorOptions().device(torch::kCUDA).dtype(torch::kFloat));
+                                       torch::TensorOptions().device(preferred_device()).dtype(torch::kFloat));
     
-    // Setup CUDA streams
-    inference_streams_.resize(config_.inference_streams);
-    for (int i = 0; i < config_.inference_streams; ++i) {
-        cudaStreamCreate(&inference_streams_[i]);
+    // Setup CUDA streams and cuBLAS handle only on GPU builds/devices
+#ifdef USE_CUDA
+    if (preferred_device().is_cuda()) {
+        inference_streams_.resize(config_.inference_streams);
+        for (int i = 0; i < config_.inference_streams; ++i) {
+            cudaStreamCreate(&inference_streams_[i]);
+        }
+        cublas_handle_ = std::make_unique<cublasHandle_t>();
+        cublasCreate(cublas_handle_.get());
     }
-    
-    // Setup cuBLAS handle
-    cublas_handle_ = std::make_unique<cublasHandle_t>();
-    cublasCreate(cublas_handle_.get());
+#endif
 }
 
 void QuantumNeuralNetwork::precompile_cuda_graphs() {
     if (!config_.use_cuda_graphs) return;
-    
+#ifdef USE_CUDA
+    if (!preferred_device().is_cuda()) return;
     // Capture inference graph for maximum performance
     cudaGraph_t graph;
     cudaStream_t stream;
@@ -251,7 +263,7 @@ void QuantumNeuralNetwork::precompile_cuda_graphs() {
     cudaStreamBeginCapture(stream, cudaStreamCaptureModeGlobal);
     
     // Dummy inference for graph capture
-    auto dummy_input = torch::randn({1, 512, config_.input_dim}, torch::TensorOptions().device(torch::kCUDA));
+    auto dummy_input = torch::randn({1, 512, config_.input_dim}, torch::TensorOptions().device(preferred_device()));
     forward(dummy_input);
     
     // End graph capture
@@ -262,13 +274,16 @@ void QuantumNeuralNetwork::precompile_cuda_graphs() {
     cudaGraphInstantiate(&graphExec, graph, nullptr, nullptr, 0);
     
     cudaStreamDestroy(stream);
+#endif
 }
 
 void QuantumNeuralNetwork::optimize_for_hardware() {
     // Enable Tensor Core usage
     if (config_.enable_tensor_cores) {
         // Enable mixed precision and tensor cores
-        torch::autocast::set_enabled(true);
+#ifdef USE_CUDA
+        at::autocast::set_autocast_enabled(at::kCUDA, true);
+#endif
     }
     
     // Optimize memory layout
@@ -278,7 +293,7 @@ void QuantumNeuralNetwork::optimize_for_hardware() {
     if (config_.preallocate_tensors) {
         // Pre-allocate for maximum batch size
         auto dummy_batch = torch::zeros({config_.max_batch_size, 512, config_.input_dim}, 
-                                      torch::TensorOptions().device(torch::kCUDA));
+                                      torch::TensorOptions().device(preferred_device()));
         forward(dummy_batch); // Warm up
     }
 }
@@ -287,7 +302,7 @@ QuantumNeuralNetwork::PerformanceMetrics QuantumNeuralNetwork::get_performance_m
     auto now = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - last_reset_);
     
-    double throughput = inference_count_ / std::max(1.0, duration.count());
+    double throughput = inference_count_ / std::max(1.0, static_cast<double>(duration.count()));
     
     size_t memory_usage = 0;
     if (memory_pool_tensor_.defined()) {
@@ -342,7 +357,7 @@ torch::Tensor V4QuantumEnsemble::parallel_predict(torch::Tensor batch) {
     std::vector<std::future<torch::Tensor>> futures;
     
     for (size_t i = 0; i < networks_.size(); ++i) {
-        futures.push_back(std::async(std::launch::async, [&]() {
+        futures.push_back(std::async(std::launch::async, [this, i, &batch]() {
             return networks_[i]->batch_infer(batch);
         }));
     }

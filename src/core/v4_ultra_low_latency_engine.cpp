@@ -6,6 +6,15 @@
 #include <iostream>
 #include <algorithm>
 
+namespace {
+torch::Device preferred_device() {
+#ifdef USE_CUDA
+    if (torch::cuda::is_available()) return torch::Device(torch::kCUDA);
+#endif
+    return torch::Device(torch::kCPU);
+}
+}
+
 namespace ArchNeuronX {
 namespace Core {
 namespace V4 {
@@ -44,35 +53,39 @@ UltraLowLatencyEngine::~UltraLowLatencyEngine() {
     stop();
     
     // Cleanup CUDA resources
+#ifdef USE_CUDA
     for (auto stream : execution_streams_) {
         cudaStreamDestroy(stream);
     }
-    
     if (pinned_memory_pool_) {
         cudaFreeHost(pinned_memory_pool_);
+        pinned_memory_pool_ = nullptr;
     }
+#endif
 }
 
 bool UltraLowLatencyEngine::initialize() {
     try {
         // Setup pinned memory pool
-        if (config_.enable_pinned_memory) {
+#ifdef USE_CUDA
+        if (config_.enable_pinned_memory && preferred_device().is_cuda()) {
             pinned_memory_size_ = 1024 * 1024 * 1024; // 1GB
             cudaHostAlloc(&pinned_memory_pool_, pinned_memory_size_, cudaHostAllocDefault);
         }
-        
-        // Setup execution streams
-        execution_streams_.resize(config_.num_inference_threads);
-        for (int i = 0; i < config_.num_inference_threads; ++i) {
-            cudaStreamCreateWithFlags(&execution_streams_[i], cudaStreamNonBlocking);
+        if (preferred_device().is_cuda()) {
+            execution_streams_.resize(config_.num_inference_threads);
+            for (int i = 0; i < config_.num_inference_threads; ++i) {
+                cudaStreamCreateWithFlags(&execution_streams_[i], cudaStreamNonBlocking);
+            }
         }
+#endif
         
         // Pre-allocate tensors
         quantum_network_->optimize_for_hardware();
         
         // Warm up the engine
         auto dummy_input = torch::randn({1, 512, config_.neural_config.input_dim}, 
-                                       torch::TensorOptions().device(torch::kCUDA));
+                                       torch::TensorOptions().device(preferred_device()));
         generate_signal(dummy_input);
         
         return true;
@@ -110,9 +123,7 @@ torch::Tensor UltraLowLatencyEngine::generate_signal(torch::Tensor market_data) 
     TORCH_CHECK(market_data.dim() >= 2, "Market data must be at least 2D");
     
     // Ensure tensor is on GPU
-    if (!market_data.is_cuda()) {
-        market_data = market_data.to(torch::kCUDA);
-    }
+    market_data = market_data.to(preferred_device());
     
     // Generate signal using quantum ensemble
     torch::Tensor signal;
@@ -193,7 +204,7 @@ UltraLowLatencyEngine::EngineMetrics UltraLowLatencyEngine::get_metrics() const 
     auto now = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::seconds>(now - engine_start_);
     
-    double throughput = total_requests_ / std::max(1.0, duration.count());
+    double throughput = static_cast<double>(total_requests_.load()) / std::max(1.0, static_cast<double>(duration.count()));
     
     size_t queue_depth = 0;
     {
@@ -243,9 +254,13 @@ void UltraLowLatencyEngine::enable_realtime_mode() {
     config_.enable_preemption = false;
     config_.enable_zero_copy = true;
     
+#ifdef USE_CUDA
     // Optimize CUDA for latency
-    cudaDeviceSetCacheConfig(cudaFuncCachePreferL1);
-    cudaDeviceSetSharedMemConfig(cudaSharedMemBankSizeFourByte);
+    if (preferred_device().is_cuda()) {
+        cudaDeviceSetCacheConfig(cudaFuncCachePreferL1);
+        cudaDeviceSetSharedMemConfig(cudaSharedMemBankSizeFourByte);
+    }
+#endif
 }
 
 void UltraLowLatencyEngine::set_cpu_affinity(int core_id) {
@@ -282,7 +297,7 @@ void UltraLowLatencyEngine::benchmark_performance() {
     const int batch_size = 32;
     
     auto test_input = torch::randn({batch_size, 512, config_.neural_config.input_dim}, 
-                                  torch::TensorOptions().device(torch::kCUDA));
+                                  torch::TensorOptions().device(preferred_device()));
     
     // Latency benchmark
     std::vector<double> latencies;
@@ -314,7 +329,7 @@ void UltraLowLatencyEngine::benchmark_performance() {
     auto throughput_end = std::chrono::high_resolution_clock::now();
     
     auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(throughput_end - throughput_start).count();
-    double throughput_ops_per_sec = (test_iterations * batch_size) / std::max(1.0, duration_sec);
+    double throughput_ops_per_sec = (test_iterations * batch_size) / std::max(1.0, static_cast<double>(duration_sec));
     
     // Print results
     std::cout << "Latency Metrics (microseconds):" << std::endl;
@@ -351,11 +366,7 @@ void UltraLowLatencyEngine::worker_thread(int thread_id) {
         pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &cpuset);
     }
     
-    // Set CUDA stream for this thread
-    if (thread_id < execution_streams_.size()) {
-        cudaSetStream(execution_streams_[thread_id]);
-    }
-    
+
     while (running_) {
         std::function<void()> task;
         
@@ -375,6 +386,8 @@ void UltraLowLatencyEngine::worker_thread(int thread_id) {
 }
 
 void UltraLowLatencyEngine::setup_cuda_optimization() {
+#ifdef USE_CUDA
+    if (!preferred_device().is_cuda()) return;
     // Set device
     cudaSetDevice(config_.gpu_device_id);
     
@@ -395,6 +408,7 @@ void UltraLowLatencyEngine::setup_cuda_optimization() {
             }
         }
     }
+#endif
 }
 
 void UltraLowLatencyEngine::setup_realtime_scheduling() {
@@ -415,7 +429,7 @@ V4MarketDataProcessor::V4MarketDataProcessor() {
     normalizer_ = torch::nn::LayerNorm(torch::nn::LayerNormOptions({256}));
     
     // Preallocate buffer
-    preallocated_buffer_ = torch::zeros({1024, 512, 256}, torch::TensorOptions().device(torch::kCUDA));
+    preallocated_buffer_ = torch::zeros({64, 512, 256}, torch::TensorOptions().device(preferred_device()));
 }
 
 torch::Tensor V4MarketDataProcessor::process_market_data(const std::vector<double>& raw_data) {
@@ -424,7 +438,7 @@ torch::Tensor V4MarketDataProcessor::process_market_data(const std::vector<doubl
     data_tensor = data_tensor.view({1, -1, 50});  // Reshape to [1, seq_len, features]
     
     // Move to GPU
-    data_tensor = data_tensor.to(torch::kCUDA);
+    data_tensor = data_tensor.to(preferred_device());
     
     // Extract features
     auto features = feature_extractor_->forward(data_tensor);

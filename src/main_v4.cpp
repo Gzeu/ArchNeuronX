@@ -11,7 +11,7 @@
 #include "monitoring/logger.hpp"
 
 using namespace ArchNeuronX::Core::V4;
-using namespace ArchNeuronX::API;
+using namespace ArchNeuronX::API::V4;
 
 // Global shutdown handler
 std::atomic<bool> g_shutdown{false};

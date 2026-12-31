@@ -1,6 +1,15 @@
 # Testing configuration
 find_package(GTest REQUIRED)
-find_package(GMock REQUIRED)
+# Ubuntu libgmock-dev may expose GTest::gmock or GMock::gmock
+if(NOT TARGET GTest::gmock)
+  if(TARGET GMock::gmock)
+    add_library(GTest::gmock ALIAS GMock::gmock)
+  else()
+    find_library(GMOCK_LIBRARY NAMES gmock REQUIRED)
+    add_library(GTest::gmock UNKNOWN IMPORTED)
+    set_target_properties(GTest::gmock PROPERTIES IMPORTED_LOCATION "${GMOCK_LIBRARY}")
+  endif()
+endif()
 
 # Test sources
 set(TEST_SOURCES
@@ -16,8 +25,9 @@ add_executable(archneuronx_tests ${TEST_SOURCES})
 # Link libraries
 target_link_libraries(archneuronx_tests
     ${TORCH_LIBRARIES}
+    GTest::gtest
+    GTest::gmock
     GTest::gtest_main
-    GMock::gmock_main
     Threads::Threads
 )
 

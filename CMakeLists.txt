@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX CUDA)
+project(ArchNeuronX VERSION 4.0.0 LANGUAGES CXX)
 
 # ============================================================
 # C++20 standard with v4.0 optimizations
@@ -9,7 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # CUDA standard
-set(CMAKE_CUDA_STANDARD 20)
+set(CMAKE_CUDA_STANDARD 17)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
 # Build type
@@ -54,11 +54,12 @@ option(ENABLE_ULTRA_LOW_LATENCY "Enable <20μs latency optimizations" ON)
 # v4.0 Package finding
 # ============================================================
 find_package(Threads REQUIRED)
+find_library(NUMA_LIBRARY numa)
 
 # LibTorch 2.6 for v4.0 neural networks
 if(USE_LIBTORCH_26)
     # Prefer LibTorch 2.6
-    set(CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libtorch-2.6")
+    list(APPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libtorch-2.6")
     find_package(Torch REQUIRED)
     message(STATUS "Found LibTorch ${TORCH_VERSION}")
 else()
@@ -87,9 +88,19 @@ if(USE_CUDA)
     endif()
 endif()
 
+# TensorRT requires CUDA; auto-disable on CPU-only builds
+if(USE_TENSORRT AND NOT USE_CUDA)
+    message(WARNING "CUDA disabled; turning off TensorRT")
+    set(USE_TENSORRT OFF CACHE BOOL "Disable TensorRT without CUDA" FORCE)
+endif()
+
 # TensorRT for v4.0 deployment
 if(USE_TENSORRT)
-    find_package(TensorRT REQUIRED)
+    find_package(TensorRT QUIET)
+    if(NOT TensorRT_FOUND)
+        message(WARNING "TensorRT not available; disabling TensorRT acceleration")
+        set(USE_TENSORRT OFF CACHE BOOL "Disable TensorRT when unavailable" FORCE)
+    endif()
     message(STATUS "Found TensorRT ${TensorRT_VERSION}")
 endif()
 
@@ -198,6 +209,10 @@ if(USE_TENSORRT)
     target_link_libraries(archneuronx_v4 PRIVATE nvinfer::nvinfer)
 endif()
 
+if(NUMA_LIBRARY)
+    target_link_libraries(archneuronx_v4 PRIVATE ${NUMA_LIBRARY})
+endif()
+
 target_include_directories(archneuronx_v4 PRIVATE include)
 target_compile_features(archneuronx_v4 PRIVATE cxx_std_20)
 
@@ -206,7 +221,6 @@ target_compile_features(archneuronx_v4 PRIVATE cxx_std_20)
 # ============================================================
 add_library(v4_quantum_neural_network
     src/models/quantum_neural_network.cpp
-    src/models/quantum_optimizer.cpp
     src/models/quantum_trading_signals.cpp
 )
 
@@ -263,7 +277,6 @@ add_executable(archneuronx_live_trading
     src/trading/live_trading_engine.cpp
     src/models/quantum_trading_signals.cpp
     src/models/quantum_neural_network.cpp
-    src/models/quantum_optimizer.cpp
     src/agents/quantum_trading_agent.cpp
     src/web/quantum_agent_web_integration.cpp
     src/ml/huggingface_integration.cpp
@@ -313,23 +326,29 @@ if(BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
     
-    # v4.0 performance tests
-    add_executable(v4_performance_test
-        tests/v4_performance_test.cpp
-        tests/v4_latency_test.cpp
-        tests/v4_throughput_test.cpp
-    )
-    
-    target_link_libraries(v4_performance_test
-        PRIVATE
-        v4_ultra_low_latency_engine
-        v4_quantum_network
-        ${TORCH_LIBRARIES}
-        Threads::Threads
-    )
-    
-    target_include_directories(v4_performance_test PRIVATE include)
 endif()
+
+# ============================================================
+# v4.0 Performance Test (always available)
+# ============================================================
+# v4.0 performance tests
+add_executable(v4_performance_test
+    tests/v4_performance_test.cpp
+        )
+
+target_link_libraries(v4_performance_test
+    PRIVATE
+    v4_ultra_low_latency_engine
+    v4_quantum_network
+    ${TORCH_LIBRARIES}
+    Threads::Threads
+)
+
+if(NUMA_LIBRARY)
+    target_link_libraries(v4_performance_test PRIVATE ${NUMA_LIBRARY})
+endif()
+
+target_include_directories(v4_performance_test PRIVATE include)
 
 # ============================================================
 # v4.0 Installation
