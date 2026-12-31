@@ -51,7 +51,7 @@ RUN wget -O libtorch-2.6.0.zip https://download.pytorch.org/libtorch/cu124/libto
 
 # Extract LibTorch
 RUN unzip libtorch-2.6.0.zip && \
-    mv torch /opt/libtorch-2.6 && \
+    mv libtorch /opt/libtorch-2.6 && \
     rm libtorch-2.6.0.zip
 
 # Set LibTorch environment

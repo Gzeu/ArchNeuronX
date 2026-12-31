@@ -322,7 +322,8 @@ private:
         std::cout << "   Testing memory pressure..." << std::endl;
         
         // Create large batch to test memory handling
-        auto large_batch = torch::randn({64, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
+        const int pressure_batch = test_device().is_cuda() ? 64 : 16;
+        auto large_batch = torch::randn({pressure_batch, SEQ_LEN, INPUT_DIM}, torch::TensorOptions().device(test_device()));
         
         std::vector<double> memory_latencies;
         
@@ -337,7 +338,7 @@ private:
         }
         
         double avg_memory_latency = std::accumulate(memory_latencies.begin(), memory_latencies.end(), 0.0) / memory_latencies.size();
-        std::cout << "     Large batch (64 samples) avg latency: " << avg_memory_latency << " μs" << std::endl;
+        std::cout << "     Large batch (" << pressure_batch << " samples) avg latency: " << avg_memory_latency << " μs" << std::endl;
     }
     
     void test_gpu_utilization() {

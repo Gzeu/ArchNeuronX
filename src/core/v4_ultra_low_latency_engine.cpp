@@ -429,7 +429,7 @@ V4MarketDataProcessor::V4MarketDataProcessor() {
     normalizer_ = torch::nn::LayerNorm(torch::nn::LayerNormOptions({256}));
     
     // Preallocate buffer
-    preallocated_buffer_ = torch::zeros({1024, 512, 256}, torch::TensorOptions().device(preferred_device()));
+    preallocated_buffer_ = torch::zeros({64, 512, 256}, torch::TensorOptions().device(preferred_device()));
 }
 
 torch::Tensor V4MarketDataProcessor::process_market_data(const std::vector<double>& raw_data) {
