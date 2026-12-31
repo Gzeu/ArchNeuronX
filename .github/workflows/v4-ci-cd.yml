@@ -180,11 +180,12 @@ jobs:
 
     - name: Run security scan
       run: |
+        set -o pipefail
         # Install security scanning tools
         pip install bandit safety semgrep
         # Run security scans (one report per tool so results are not overwritten)
         bandit -r src/ -f json -o bandit-report.json
-        safety check --output json > safety-report.json
+        safety check -r deployment/requirements.txt --output json | tee safety-report.json
         semgrep --config=auto --json --output semgrep-report.json src/
 
     - name: Upload security results

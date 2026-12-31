@@ -110,7 +110,7 @@ def check_performance_artifacts():
 def main():
     mod = load_config_module()
     checks = [
-        check_env_substitution,
+        lambda: check_env_substitution(mod),
         check_json_configs,
         lambda: check_yaml_configs(mod),
         lambda: check_config_loader(mod),
