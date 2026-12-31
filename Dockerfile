@@ -60,7 +60,7 @@ WORKDIR /app
 COPY . .
 
 # Build the project
-RUN cmake -B build \
+RUN rm -rf build && cmake -B build \
     -DCMAKE_BUILD_TYPE=Release \
     -DUSE_CUDA=OFF \
     -DBUILD_TESTS=OFF \
