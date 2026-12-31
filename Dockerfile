@@ -67,7 +67,7 @@ RUN rm -rf build && cmake -B build \
     -DBUILD_BENCHMARKS=OFF \
     -DTorch_DIR=/opt/libtorch/share/cmake/Torch \
     -G Ninja && \
-    cmake --build build --target archneuronx --parallel $(nproc)
+    cmake --build build --target archneuronx_v4 --parallel $(nproc)
 
 # Run tests in builder stage
 RUN cd build && ctest --output-on-failure --timeout 120 || true
@@ -102,7 +102,7 @@ COPY --from=builder /opt/libtorch/lib/*.so* /usr/local/lib/
 COPY --from=builder /usr/local/lib/libspdlog* /usr/local/lib/
 
 # Copy binary
-COPY --from=builder /app/build/archneuronx /usr/local/bin/archneuronx
+COPY --from=builder /app/build/archneuronx_v4 /usr/local/bin/archneuronx
 
 # Copy configs
 COPY --from=builder /app/config /etc/archneuronx/config
