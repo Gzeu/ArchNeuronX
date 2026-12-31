@@ -136,10 +136,12 @@ def main():
     }
     with open("integration_test_results.json", "w", encoding="utf-8") as fh:
         json.dump(summary, fh, indent=2)
-    print(f"Local integration tests: {passed}/{len(checks)} passed (overall={overall})")
+    print(f"Local integration tests: {passed}/{len(checks)} passed (overall={overall})", flush=True)
     for name, result in results.items():
-        if not result["success"]:
-            print(f"  FAIL {name}: {result['error']}", file=sys.stderr)
+        if result["success"]:
+            print(f"  PASS {name}", flush=True)
+        else:
+            print(f"  FAIL {name}: {result['error']}", flush=True)
     return 0 if overall else 1
 
 
