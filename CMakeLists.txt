@@ -87,6 +87,12 @@ if(USE_CUDA)
     endif()
 endif()
 
+# TensorRT requires CUDA; auto-disable on CPU-only builds
+if(USE_TENSORRT AND NOT USE_CUDA)
+    message(WARNING "CUDA disabled; turning off TensorRT")
+    set(USE_TENSORRT OFF CACHE BOOL "Disable TensorRT without CUDA" FORCE)
+endif()
+
 # TensorRT for v4.0 deployment
 if(USE_TENSORRT)
     find_package(TensorRT REQUIRED)
