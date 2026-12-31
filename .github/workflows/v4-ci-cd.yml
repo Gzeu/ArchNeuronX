@@ -47,8 +47,8 @@ jobs:
       run: |
         mkdir -p third_party
         cd third_party
-        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download-r2.pytorch.org/libtorch/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl" || \
-        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download.pytorch.org/libtorch/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl"
+        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download-r2.pytorch.org/whl/cpu/torch-2.6.0%2Bcpu-cp310-cp310-linux_x86_64.whl" || \
+        curl -fL --retry 2 -A "Mozilla/5.0 (compatible; ArchNeuronX-CI)" -o libtorch.zip "https://download-r2.pytorch.org/whl/cu124/torch-2.6.0%2Bcu124-cp310-cp310-linux_x86_64.whl"
         unzip libtorch.zip
         mv torch libtorch-2.6
         rm libtorch.zip
