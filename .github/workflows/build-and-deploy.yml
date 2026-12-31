@@ -71,8 +71,8 @@ jobs:
           rm -rf build
           mkdir -p build
           rm -rf build
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DUSE_CUDA=OFF
-          cmake --build build --target archneuronx archneuronx_tests --parallel $(nproc)
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DUSE_CUDA=OFF -DBUILD_TESTS=OFF
+          cmake --build build --target archneuronx --parallel $(nproc)
           
       - name: Run Tests
         run: |

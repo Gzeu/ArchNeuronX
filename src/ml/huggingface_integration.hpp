@@ -331,7 +331,7 @@ class ModelManager {
 public:
     struct ModelManagerConfig {
         std::string default_provider = "huggingface";
-        std::string default_model = "mistralai < 1; 2;
+        std::string default_model = "mistralai/Mistral-7B-Instruct-v0.2";
         std::vector<std::string> available_models = {
             "mistralai/Mistral-7B-v0.1",
             "mistralai/Mistral-7B-Instruct-v0.2",
