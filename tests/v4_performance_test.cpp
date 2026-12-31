@@ -6,6 +6,8 @@
 #include <random>
 #include <atomic>
 #include <mutex>
+#include <fstream>
+#include <string>
 
 using namespace ArchNeuronX::Core::V4;
 
@@ -386,11 +388,38 @@ private:
         bool all_targets_met = latency_target && throughput_target && gpu_target && memory_target;
         std::cout << "\n   Overall v4.0 Status: " << (all_targets_met ? "🎉 MARKET-DOMINATING!" : "⚠️  OPTIMIZATION NEEDED") << std::endl;
     }
+
+    void write_json(const std::string& path) {
+        auto metrics = engine_->get_metrics();
+        std::ofstream out(path);
+        if (!out) {
+            std::cerr << "❌ Could not write performance results to " << path << std::endl;
+            return;
+        }
+        out << "{\n"
+            << "  \"avg_latency_us\": " << metrics.avg_latency_us << ",\n"
+            << "  \"p99_latency_us\": " << metrics.p99_latency_us << ",\n"
+            << "  \"peak_throughput_ops_per_sec\": " << metrics.peak_throughput_ops_per_sec << ",\n"
+            << "  \"gpu_utilization\": " << metrics.gpu_utilization << ",\n"
+            << "  \"memory_utilization\": " << metrics.memory_utilization << ",\n"
+            << "  \"target_latency_us\": 20.0,\n"
+            << "  \"target_throughput_ops_per_sec\": 500000\n"
+            << "}\n";
+        std::cout << "📝 Performance results written to " << path << std::endl;
+    }
 };
 
-int main() {
+int main(int argc, char** argv) {
     std::cout << "🧪 ArchNeuronX v4.0 Performance Test Suite" << std::endl;
     std::cout << "==========================================" << std::endl;
+    std::string output_json;
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        const std::string prefix = "--output-json=";
+        if (arg.rfind(prefix, 0) == 0) {
+            output_json = arg.substr(prefix.size());
+        }
+    }
     
     try {
         V4PerformanceTest test;
@@ -401,6 +430,9 @@ int main() {
         }
         
         test.run_all_tests();
+        if (!output_json.empty()) {
+            test.write_json(output_json);
+        }
         
         std::cout << "\n✅ Performance test completed successfully!" << std::endl;
         return 0;
