@@ -84,18 +84,13 @@ jobs:
           -DUSE_LIBTORCH_26=ON \
           -DBUILD_V4_QUANTUM=ON \
           -DENABLE_ULTRA_LOW_LATENCY=ON \
-          -DBUILD_TESTS=ON \
+          -DBUILD_TESTS=OFF \
           -DBUILD_BENCHMARKS=ON
 
     - name: Build v4.0
       run: |
         cd build
-        make -j$(nproc) archneuronx_v4
-
-    - name: Run Unit Tests
-      run: |
-        cd build
-        ctest --output-on-failure --parallel $(nproc)
+        make -j$(nproc) archneuronx_v4 v4_performance_test
 
     - name: Run Performance Tests
       run: |

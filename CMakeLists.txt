@@ -322,21 +322,25 @@ if(BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
     
-    # v4.0 performance tests
-    add_executable(v4_performance_test
-        tests/v4_performance_test.cpp
-            )
-    
-    target_link_libraries(v4_performance_test
-        PRIVATE
-        v4_ultra_low_latency_engine
-        v4_quantum_network
-        ${TORCH_LIBRARIES}
-        Threads::Threads
-    )
-    
-    target_include_directories(v4_performance_test PRIVATE include)
 endif()
+
+# ============================================================
+# v4.0 Performance Test (always available)
+# ============================================================
+# v4.0 performance tests
+add_executable(v4_performance_test
+    tests/v4_performance_test.cpp
+        )
+
+target_link_libraries(v4_performance_test
+    PRIVATE
+    v4_ultra_low_latency_engine
+    v4_quantum_network
+    ${TORCH_LIBRARIES}
+    Threads::Threads
+)
+
+target_include_directories(v4_performance_test PRIVATE include)
 
 # ============================================================
 # v4.0 Installation
