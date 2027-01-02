@@ -24,7 +24,7 @@ jobs:
   # JOB 1: Version & Changelog
   # ============================================
   prepare-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       changelog: ${{ steps.changelog.outputs.changelog }}
@@ -88,7 +88,7 @@ jobs:
   # JOB 2: Build Linux Binaries
   # ============================================
   build-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: prepare-release
     
     steps:
@@ -179,7 +179,7 @@ jobs:
   # JOB 4: Docker Multi-Platform Build
   # ============================================
   docker-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: prepare-release
     permissions:
       contents: read
@@ -228,7 +228,7 @@ jobs:
   # JOB 5: Create GitHub Release
   # ============================================
   create-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [prepare-release, build-linux, build-windows, docker-release]
     permissions:
       contents: write
@@ -317,7 +317,7 @@ jobs:
   # JOB 6: Post-Release Notification
   # ============================================
   notify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [create-release]
     if: success()
     
