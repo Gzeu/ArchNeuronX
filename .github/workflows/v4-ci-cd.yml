@@ -17,7 +17,7 @@ jobs:
   # Build and Test
   # ============================================================
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
       image-tag: ${{ steps.meta.outputs.tags }}
@@ -111,7 +111,7 @@ jobs:
   # ============================================================
   deploy-web:
     needs: build-and-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
     
     steps:
@@ -168,7 +168,7 @@ jobs:
   # ============================================================
   security-scan:
     needs: build-and-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'pull_request'
     
     steps:
@@ -201,7 +201,7 @@ jobs:
   # GPU Build (CUDA 12.4)
   # ============================================================
   build-gpu:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-and-test
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/v4.0')
     
@@ -241,7 +241,7 @@ jobs:
   # Integration Tests
   # ============================================================
   integration-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-and-test
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     
@@ -310,7 +310,7 @@ jobs:
   # Advanced Security Scanning
   # ============================================================
   advanced-security-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-and-test
     if: github.event_name == 'pull_request' || github.event_name == 'push'
     permissions:
@@ -346,7 +346,7 @@ jobs:
   # Performance Benchmarking
   # ============================================================
   performance-benchmark:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/v4.0'
     
@@ -414,7 +414,7 @@ jobs:
   # Deploy to Staging
   # ============================================================
   deploy-staging:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build-gpu, integration-tests, advanced-security-scan]
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     
@@ -468,7 +468,7 @@ jobs:
   # Deploy to Production
   # ============================================================
   deploy-production:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build-gpu, integration-tests, advanced-security-scan, performance-benchmark]
     if: github.event_name == 'release'
     
@@ -528,7 +528,7 @@ jobs:
   # Rollback (Manual Trigger)
   # ============================================================
   rollback:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'workflow_dispatch'
     
     steps:
